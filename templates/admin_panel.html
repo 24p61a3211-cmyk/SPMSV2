@@ -1,0 +1,165 @@
+{% extends 'base.html' %}
+
+{% block title %}Admin Panel | SPMS{% endblock %}
+
+{% block content %}
+<section class="hero-band admin-band">
+    <div class="shell-row headline-row">
+        <div>
+            <p class="eyebrow">Staff Workspace</p>
+            <h1>Import the workbook, correct records, and watch the dashboard update.</h1>
+            <p class="lead-copy">This is the operational side of the demo: bring in Excel data, fix bad rows, and keep attendance and performance metrics aligned.</p>
+        </div>
+    </div>
+</section>
+
+<section class="content-band">
+    <div class="shell-row">
+        <div class="metrics-grid">
+            <article class="metric-tile">
+                <span class="metric-label">Students</span>
+                <strong>{{ dashboard_stats.student_count }}</strong>
+                <small>Imported records</small>
+            </article>
+            <article class="metric-tile">
+                <span class="metric-label">Courses</span>
+                <strong>{{ dashboard_stats.course_count }}</strong>
+                <small>Across active semesters</small>
+            </article>
+            <article class="metric-tile">
+                <span class="metric-label">Linked Parents</span>
+                <strong>{{ dashboard_stats.linked_parent_count }}</strong>
+                <small>Parent accounts in use</small>
+            </article>
+            <article class="metric-tile">
+                <span class="metric-label">Active Risks</span>
+                <strong>{{ dashboard_stats.active_risk_count }}</strong>
+                <small>{{ dashboard_stats.average_attendance|floatformat:1 }}% avg attendance · {{ dashboard_stats.average_cgpa|floatformat:2 }} avg CGPA</small>
+            </article>
+        </div>
+
+        <div class="panel-grid">
+            <section class="panel-block">
+                <div class="panel-head">
+                    <h2>Workbook Import</h2>
+                    <span class="chip">.xlsx only</span>
+                </div>
+                <form method="post" enctype="multipart/form-data" class="stack-form">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="upload_workbook">
+                    <label>
+                        <span>Select workbook</span>
+                        {{ upload_form.workbook }}
+                        {% if upload_form.workbook.errors %}<small class="error-text">{{ upload_form.workbook.errors|join:', ' }}</small>{% endif %}
+                    </label>
+                    <button type="submit" class="primary-button">Import workbook</button>
+                </form>
+                <div class="contract-table">
+                    {% for sheet, columns in sheet_contract.items %}
+                        <article class="contract-item">
+                            <strong>{{ sheet }}</strong>
+                            <p>{{ columns|join:', ' }}</p>
+                        </article>
+                    {% endfor %}
+                </div>
+            </section>
+
+            <section class="panel-block">
+                <div class="panel-head">
+                    <h2>Manual Corrections</h2>
+                    <span class="chip">Single-record updates</span>
+                </div>
+                <div class="split-forms">
+                    <form method="post" class="stack-form">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="save_attendance">
+                        <h3>Attendance</h3>
+                        {{ attendance_form.as_p }}
+                        <button type="submit" class="primary-button">Save attendance</button>
+                    </form>
+                    <form method="post" class="stack-form">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="save_marks">
+                        <h3>Marks</h3>
+                        {{ marks_form.as_p }}
+                        <button type="submit" class="primary-button">Save marks</button>
+                    </form>
+                </div>
+            </section>
+        </div>
+
+        {% if import_result and import_result.errors %}
+            <section class="panel-block">
+                <div class="panel-head">
+                    <h2>Import Errors</h2>
+                    <span class="chip">{{ import_result.errors|length }} issues</span>
+                </div>
+                <div class="table-wrap">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Sheet</th>
+                                <th>Row</th>
+                                <th>Message</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for error in import_result.errors %}
+                                <tr>
+                                    <td>{{ error.sheet }}</td>
+                                    <td>{{ error.row }}</td>
+                                    <td>{{ error.message }}</td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        {% endif %}
+
+        <section class="panel-block">
+            <div class="panel-head">
+                <h2>Student Monitor</h2>
+                <span class="chip">{{ student_rows|length }} shown</span>
+            </div>
+            <div class="table-wrap">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Student</th>
+                            <th>Parent</th>
+                            <th>Attendance</th>
+                            <th>CGPA</th>
+                            <th>Risk</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for row in student_rows %}
+                            <tr>
+                                <td>
+                                    <strong>{{ row.student.enrollment_id }}</strong><br>
+                                    <span>{{ row.student.get_full_name }}</span>
+                                </td>
+                                <td>{{ row.student.parent.username|default:'Unlinked' }}</td>
+                                <td>{% if row.attendance is not None %}{{ row.attendance|floatformat:2 }}%{% else %}--{% endif %}</td>
+                                <td>{{ row.student.cgpa }}</td>
+                                <td>
+                                    {% if row.risk %}
+                                        <span class="status-pill status-{{ row.risk.risk_level }}">{{ row.risk.risk_level|title }}</span>
+                                    {% else %}
+                                        <span class="status-pill status-good">Stable</span>
+                                    {% endif %}
+                                </td>
+                                <td><a class="ghost-button compact" href="{% url 'student-detail' row.student.id %}">Open</a></td>
+                            </tr>
+                        {% empty %}
+                            <tr><td colspan="6">No students imported yet.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+</section>
+{% endblock %}

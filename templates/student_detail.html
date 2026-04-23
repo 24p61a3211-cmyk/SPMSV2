@@ -1,0 +1,211 @@
+{% extends 'base.html' %}
+
+{% block title %}Student Detail | SPMS{% endblock %}
+
+{% block content %}
+<section class="hero-band">
+    <div class="shell-row headline-row">
+        <div>
+            <p class="eyebrow">Student Report</p>
+            <h1>{{ selected_student.get_full_name }}</h1>
+            <p class="lead-copy">{{ selected_student.enrollment_id }} · Semester {{ selected_student.current_semester }} · {{ selected_student.program }}</p>
+        </div>
+        <div class="toolbar-row">
+            {% if request.user.role == 'parent' %}
+                <a class="ghost-button" href="{% url 'dashboard' %}?student_id={{ selected_student.id }}">Back to dashboard</a>
+            {% else %}
+                <a class="ghost-button" href="{% url 'admin-panel' %}">Back to admin panel</a>
+            {% endif %}
+            <button type="button" class="primary-button" onclick="window.print()">Print view</button>
+        </div>
+    </div>
+</section>
+
+<section class="content-band">
+    <div class="shell-row">
+        <div class="metrics-grid">
+            <article class="metric-tile">
+                <span class="metric-label">Attendance</span>
+                <strong>{% if attendance_summary %}{{ attendance_summary.overall_attendance_percentage }}%{% else %}--{% endif %}</strong>
+                <small>Current summary</small>
+            </article>
+            <article class="metric-tile">
+                <span class="metric-label">CGPA</span>
+                <strong>{% if cgpa_record %}{{ cgpa_record.cgpa }}{% else %}0.00{% endif %}</strong>
+                <small>Total semesters {{ cgpa_record.semesters_completed|default:0 }}</small>
+            </article>
+            <article class="metric-tile">
+                <span class="metric-label">Average Marks</span>
+                <strong>{{ average_marks }}</strong>
+                <small>Current semester</small>
+            </article>
+            <article class="metric-tile">
+                <span class="metric-label">Risk Status</span>
+                <strong>{{ risk_label }}</strong>
+                <small>{{ risk_type }}</small>
+            </article>
+        </div>
+
+        <div class="panel-grid">
+            <section class="panel-block">
+                <div class="panel-head">
+                    <h2>Attendance Trend</h2>
+                    <span class="chip">By semester</span>
+                </div>
+                <div class="chart-frame">
+                    <canvas id="detailAttendanceChart"></canvas>
+                </div>
+            </section>
+            <section class="panel-block">
+                <div class="panel-head">
+                    <h2>Marks Snapshot</h2>
+                    <span class="chip">Current semester</span>
+                </div>
+                <div class="chart-frame">
+                    <canvas id="detailMarksChart"></canvas>
+                </div>
+            </section>
+        </div>
+
+        <div class="panel-grid">
+            <section class="panel-block">
+                <div class="panel-head">
+                    <h2>Course Performance</h2>
+                    <span class="chip">{{ performances|length }} records</span>
+                </div>
+                <div class="table-wrap">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Semester</th>
+                                <th>Course</th>
+                                <th>Marks</th>
+                                <th>Grade</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for performance in performances %}
+                                <tr>
+                                    <td>{{ performance.semester }}</td>
+                                    <td>{{ performance.course.code }} · {{ performance.course.name }}</td>
+                                    <td>{{ performance.total_marks }}</td>
+                                    <td>{{ performance.grade|default:'--' }}</td>
+                                    <td>{{ performance.get_course_status_display }}</td>
+                                </tr>
+                            {% empty %}
+                                <tr><td colspan="5">No marks records available.</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section class="panel-block">
+                <div class="panel-head">
+                    <h2>Risk & Intervention Log</h2>
+                    <span class="chip">{{ risks|length }} risks</span>
+                </div>
+                <div class="feed-list">
+                    {% for risk in risks %}
+                        <article class="feed-item">
+                            <strong>{{ risk.get_risk_type_display }} · {{ risk.risk_level|title }}</strong>
+                            <p>{{ risk.description }}</p>
+                            <span>{{ risk.last_updated|date:"d M Y, H:i" }}</span>
+                        </article>
+                    {% empty %}
+                        <p class="muted-copy">No active risks recorded.</p>
+                    {% endfor %}
+                    {% for intervention in interventions %}
+                        <article class="feed-item">
+                            <strong>{{ intervention.get_intervention_type_display }}</strong>
+                            <p>{{ intervention.description }}</p>
+                            <span>{{ intervention.intervention_date|date:"d M Y" }} · {{ intervention.get_outcome_display }}</span>
+                        </article>
+                    {% endfor %}
+                </div>
+            </section>
+        </div>
+
+        <section class="panel-block">
+            <div class="panel-head">
+                <h2>Attendance Records</h2>
+                <span class="chip">{{ attendance_records|length }} recent entries</span>
+            </div>
+            <div class="table-wrap">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>Course</th>
+                            <th>Status</th>
+                            <th>Semester</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for record in attendance_records %}
+                            <tr>
+                                <td>{{ record.date|date:"d M Y" }}</td>
+                                <td>{{ record.course.code }} · {{ record.course.name }}</td>
+                                <td>{{ record.get_status_display }}</td>
+                                <td>{{ record.semester }}</td>
+                            </tr>
+                        {% empty %}
+                            <tr><td colspan="4">No attendance records available.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const detailAttendanceSeries = JSON.parse('{{ attendance_chart_json|escapejs }}');
+const detailMarksSeries = JSON.parse('{{ marks_chart_json|escapejs }}');
+
+if (detailAttendanceSeries.length) {
+    new Chart(document.getElementById('detailAttendanceChart'), {
+        type: 'line',
+        data: {
+            labels: detailAttendanceSeries.map(item => item.label),
+            datasets: [{
+                data: detailAttendanceSeries.map(item => item.value),
+                borderColor: '#0f766e',
+                backgroundColor: 'rgba(15, 118, 110, 0.18)',
+                borderWidth: 3,
+                tension: 0.35,
+                fill: true
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: { y: { suggestedMin: 0, suggestedMax: 100 } }
+        }
+    });
+}
+
+if (detailMarksSeries.length) {
+    new Chart(document.getElementById('detailMarksChart'), {
+        type: 'bar',
+        data: {
+            labels: detailMarksSeries.map(item => item.label),
+            datasets: [{
+                data: detailMarksSeries.map(item => item.value),
+                backgroundColor: ['#1d4ed8', '#0f766e', '#d97706', '#d6654f', '#475569', '#15803d']
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: { y: { suggestedMin: 0, suggestedMax: 100 } }
+        }
+    });
+}
+</script>
+{% endblock %}

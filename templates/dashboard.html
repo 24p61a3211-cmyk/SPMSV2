@@ -1,0 +1,195 @@
+{% extends 'base.html' %}
+
+{% block title %}Parent Dashboard | SPMS{% endblock %}
+
+{% block content %}
+<section class="hero-band">
+    <div class="shell-row">
+        <div class="headline-row">
+            <div>
+                <p class="eyebrow">Parent Dashboard</p>
+                <h1>{% if selected_student %}{{ selected_student.get_full_name }}{% else %}No linked student{% endif %}</h1>
+                <p class="lead-copy">
+                    {% if selected_student %}
+                        Current semester {{ selected_student.current_semester }} for {{ selected_student.program }}.
+                    {% else %}
+                        Ask a staff user to link your account to a student record before the demo.
+                    {% endif %}
+                </p>
+            </div>
+            {% if selected_student %}
+                <div class="toolbar-row">
+                    {% if students|length > 1 %}
+                        <form method="get">
+                            <select name="student_id" class="field-input" onchange="this.form.submit()">
+                                {% for student in students %}
+                                    <option value="{{ student.id }}" {% if student.id == selected_student.id %}selected{% endif %}>
+                                        {{ student.enrollment_id }} - {{ student.get_full_name }}
+                                    </option>
+                                {% endfor %}
+                            </select>
+                        </form>
+                    {% endif %}
+                    <a class="ghost-button" href="{% url 'student-detail' selected_student.id %}">Open detailed report</a>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</section>
+
+<section class="content-band">
+    <div class="shell-row">
+        {% if selected_student %}
+            <div class="metrics-grid">
+                <article class="metric-tile">
+                    <span class="metric-label">Attendance</span>
+                    <strong>{% if attendance_summary %}{{ attendance_summary.overall_attendance_percentage }}%{% else %}--{% endif %}</strong>
+                    <small>Current semester trend</small>
+                </article>
+                <article class="metric-tile">
+                    <span class="metric-label">CGPA</span>
+                    <strong>{% if cgpa_record %}{{ cgpa_record.cgpa }}{% else %}0.00{% endif %}</strong>
+                    <small>10-point scale</small>
+                </article>
+                <article class="metric-tile">
+                    <span class="metric-label">Average Marks</span>
+                    <strong>{{ average_marks }}</strong>
+                    <small>Current semester</small>
+                </article>
+                <article class="metric-tile">
+                    <span class="metric-label">Risk Status</span>
+                    <strong>{{ risk_label }}</strong>
+                    <small>{{ risk_type }}</small>
+                </article>
+            </div>
+
+            <div class="panel-grid">
+                <section class="panel-block">
+                    <div class="panel-head">
+                        <h2>Attendance Trend</h2>
+                        <span class="chip">Rule-based</span>
+                    </div>
+                    <div class="chart-frame">
+                        <canvas id="attendanceChart"></canvas>
+                    </div>
+                </section>
+                <section class="panel-block">
+                    <div class="panel-head">
+                        <h2>Marks by Course</h2>
+                        <span class="chip">Current semester</span>
+                    </div>
+                    <div class="chart-frame">
+                        <canvas id="marksChart"></canvas>
+                    </div>
+                </section>
+            </div>
+
+            <div class="panel-grid">
+                <section class="panel-block">
+                    <div class="panel-head">
+                        <h2>Current Courses</h2>
+                        <span class="chip">{{ current_courses|length }} active</span>
+                    </div>
+                    <div class="table-wrap">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Course</th>
+                                    <th>Credits</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for enrollment in current_courses %}
+                                    <tr>
+                                        <td>{{ enrollment.course.code }} · {{ enrollment.course.name }}</td>
+                                        <td>{{ enrollment.course.credits }}</td>
+                                        <td>{{ enrollment.get_status_display }}</td>
+                                    </tr>
+                                {% empty %}
+                                    <tr><td colspan="3">No current courses available.</td></tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+                <section class="panel-block">
+                    <div class="panel-head">
+                        <h2>Recent Notifications</h2>
+                        <span class="chip">{{ notifications|length }} shown</span>
+                    </div>
+                    <div class="feed-list">
+                        {% for notification in notifications %}
+                            <article class="feed-item">
+                                <strong>{{ notification.title }}</strong>
+                                <p>{{ notification.message }}</p>
+                                <span>{{ notification.created_at|date:"d M Y, H:i" }}</span>
+                            </article>
+                        {% empty %}
+                            <p class="muted-copy">No notifications yet.</p>
+                        {% endfor %}
+                    </div>
+                </section>
+            </div>
+        {% else %}
+            <section class="panel-block empty-state">
+                <h2>No student linked yet</h2>
+                <p>Your account is active, but it is not attached to a student record. Ask a staff user to set the parent link on the student profile.</p>
+            </section>
+        {% endif %}
+    </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+{% if selected_student %}
+<script>
+const attendanceSeries = JSON.parse('{{ attendance_chart_json|escapejs }}');
+const marksSeries = JSON.parse('{{ marks_chart_json|escapejs }}');
+
+if (attendanceSeries.length) {
+    new Chart(document.getElementById('attendanceChart'), {
+        type: 'line',
+        data: {
+            labels: attendanceSeries.map(item => item.label),
+            datasets: [{
+                label: 'Attendance %',
+                data: attendanceSeries.map(item => item.value),
+                borderColor: '#0f766e',
+                backgroundColor: 'rgba(15, 118, 110, 0.18)',
+                borderWidth: 3,
+                tension: 0.35,
+                fill: true
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: { y: { suggestedMin: 0, suggestedMax: 100 } }
+        }
+    });
+}
+
+if (marksSeries.length) {
+    new Chart(document.getElementById('marksChart'), {
+        type: 'bar',
+        data: {
+            labels: marksSeries.map(item => item.label),
+            datasets: [{
+                label: 'Marks',
+                data: marksSeries.map(item => item.value),
+                backgroundColor: ['#1d4ed8', '#0f766e', '#d97706', '#d6654f', '#475569', '#15803d']
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: { y: { suggestedMin: 0, suggestedMax: 100 } }
+        }
+    });
+}
+</script>
+{% endif %}
+{% endblock %}

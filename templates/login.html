@@ -1,0 +1,51 @@
+{% extends 'base.html' %}
+
+{% block title %}Login | SPMS{% endblock %}
+
+{% block content %}
+<section class="hero-band login-band">
+    <div class="shell-row login-grid">
+        <div class="intro-panel">
+            <p class="eyebrow">Local Demo Build</p>
+            <h1>Track academic risk before it turns into a surprise.</h1>
+            <p class="lead-copy">
+                Parents get a clear view of attendance, marks, and active alerts.
+                Staff import workbooks, correct records, and keep the dashboard current.
+            </p>
+            <div class="stat-ribbon">
+                <div>
+                    <strong>Workbook Import</strong>
+                    <span>Excel-first onboarding</span>
+                </div>
+                <div>
+                    <strong>Rule-Based Risk</strong>
+                    <span>Transparent and demo-friendly</span>
+                </div>
+                <div>
+                    <strong>Charts Included</strong>
+                    <span>Attendance and marks at a glance</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="auth-panel">
+            <h2>Sign in</h2>
+            <p>Use your parent or staff account to open the live demo workspace.</p>
+            <form method="post" class="stack-form">
+                {% csrf_token %}
+                <label>
+                    <span>Username</span>
+                    {{ form.username }}
+                    {% if form.username.errors %}<small class="error-text">{{ form.username.errors|join:', ' }}</small>{% endif %}
+                </label>
+                <label>
+                    <span>Password</span>
+                    {{ form.password }}
+                    {% if form.password.errors %}<small class="error-text">{{ form.password.errors|join:', ' }}</small>{% endif %}
+                </label>
+                <button type="submit" class="primary-button">Open workspace</button>
+            </form>
+        </div>
+    </div>
+</section>
+{% endblock %}
