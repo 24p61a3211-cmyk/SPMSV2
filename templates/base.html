@@ -27,9 +27,9 @@
                         {% endif %}
                         {% if request.user.role == 'admin' or request.user.role == 'teacher' or request.user.is_staff %}
                             <a href="{% url 'admin-panel' %}">Admin Panel</a>
-                            <a href="/admin/">Django Admin</a>
+                            
                         {% endif %}
-                        <a href="/api/users/me/">API</a>
+                        
                         <a href="{% url 'logout' %}">Logout</a>
                     {% else %}
                         <a href="{% url 'login' %}">Login</a>
